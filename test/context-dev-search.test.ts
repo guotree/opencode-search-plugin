@@ -4,80 +4,152 @@ import { HttpClientError } from "effect/http"
 import { jsonResponse, loadPlugin, makeHarness, stubFetch } from "./harness"
 
 type ContextProvider = typeof import("../plugins/context-dev-search")
-const SECRET = "synthetic-context-key-\"-marker"
+const SECRET = 'synthetic-context-key-"-marker'
 const fixture = (passages: string[] = ["First", "Second"]) => ({
-  results: [{ title: "Source", url: "https://example.com/source", description: "not a Highlight", highlights: { code: "SUCCESS", highlights: passages } }],
+  results: [
+    {
+      title: "Source",
+      url: "https://example.com/source",
+      description: "not a Highlight",
+      highlights: { code: "SUCCESS", highlights: passages },
+    },
+  ],
 })
 async function bind(env: Record<string, string> = {}, keys = [SECRET]) {
-  const mod = await loadPlugin<ContextProvider>("../plugins/context-dev-search", { OSP_CONTEXT_DEV_API_KEY: "", ...env })
-  const harness = makeHarness({ credentialSequence: keys.map((key) => ({ type: "key" as const, key })) })
+  const mod = await loadPlugin<ContextProvider>("../plugins/context-dev-search", {
+    OSP_CONTEXT_DEV_API_KEY: "",
+    ...env,
+  })
+  const harness = makeHarness({
+    credentialSequence: keys.map((key) => ({ type: "key" as const, key })),
+  })
   await harness.run(mod.effect(harness.ctx))
   return { harness, provider: harness.providers[0]! }
 }
 
-afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+})
 
 describe("context-dev-search", () => {
   it("sends documented POST search with Highlights enabled and preserved interior whitespace", async () => {
     const { harness, provider } = await bind()
     const fetch = stubFetch(() => jsonResponse(fixture()))
-    expect(await harness.run(provider.execute({ query: "  hello   world " }))).toEqual([{ url: "https://example.com/source", title: "Source", content: "First\n\nSecond", time: {} }])
+    expect(await harness.run(provider.execute({ query: "  hello   world " }))).toEqual([
+      { url: "https://example.com/source", title: "Source", content: "First\n\nSecond", time: {} },
+    ])
     expect(fetch.calls[0]!.url.href).toBe("https://api.context.dev/v1/web/search")
-    expect(fetch.calls[0]!.init).toMatchObject({ method: "POST", redirect: "error", headers: { Authorization: "Bearer " + SECRET } })
-    expect(fetch.calls[0]!.body).toEqual({ query: "hello   world", numResults: 10, highlightsOptions: { enabled: true, maxCharacters: 4000 } })
+    expect(fetch.calls[0]!.init).toMatchObject({
+      method: "POST",
+      redirect: "error",
+      headers: { Authorization: "Bearer " + SECRET },
+    })
+    expect(fetch.calls[0]!.body).toEqual({
+      query: "hello   world",
+      numResults: 10,
+      highlightsOptions: { enabled: true, maxCharacters: 4000 },
+    })
   })
-  it.each([["0", 1], ["999", 100]])("clamps count %s to %i", async (value, count) => {
+  it.each([
+    ["0", 1],
+    ["999", 100],
+  ])("clamps count %s to %i", async (value, count) => {
     const { harness, provider } = await bind({ CONTEXT_DEV_MAX_RESULTS: value })
     const fetch = stubFetch(() => jsonResponse({ results: [] }))
     await harness.run(provider.execute({ query: "q" }))
     expect(fetch.calls[0]!.body).toMatchObject({ numResults: count })
   })
-  it.each([" ", "x".repeat(501)])("rejects unsupported query length before network", async (query) => {
-    const { harness, provider } = await bind(); const fetch = stubFetch(() => jsonResponse(fixture()))
-    await expect(harness.run(provider.execute({ query }))).rejects.toThrow("1 to 500")
-    expect(fetch.calls).toHaveLength(0)
-  })
+  it.each([" ", "x".repeat(501)])(
+    "rejects unsupported query length before network",
+    async (query) => {
+      const { harness, provider } = await bind()
+      const fetch = stubFetch(() => jsonResponse(fixture()))
+      await expect(harness.run(provider.execute({ query }))).rejects.toThrow("1 to 500")
+      expect(fetch.calls).toHaveLength(0)
+    },
+  )
   it("does not substitute a description for empty successful passages", async () => {
-    const { harness, provider } = await bind(); stubFetch(() => jsonResponse(fixture([])))
+    const { harness, provider } = await bind()
+    stubFetch(() => jsonResponse(fixture([])))
     expect(await harness.run(provider.execute({ query: "q" }))).toMatchObject([{ content: "" }])
   })
   it.each([
     { results: [], partial: true },
     { results: null },
-    { results: [{ url: "https://example.com", title: "A", highlights: { code: "TIMEOUT", message: SECRET, highlights: null } }] },
-    { results: [{ url: "https://example.com", title: "A", highlights: { code: "SUCCESS", highlights: [SECRET, 2] } }] },
-  ])("rejects partial/failed/malformed outputs without caching or leaking payloads", async (body) => {
-    const { provider } = await bind(); const fetch = stubFetch(() => jsonResponse(body))
-    for (let i = 0; i < 2; i++) {
-      const error = await Effect.runPromise(provider.execute({ query: "q" }).pipe(Effect.flip))
-      expect(String(error)).not.toContain(SECRET); expect(JSON.stringify(error)).not.toContain(JSON.stringify(SECRET).slice(1, -1))
-      expect(String(error)).toMatch(/Invalid Context.dev response|incomplete|Highlights unavailable/)
-    }
-    expect(fetch.calls).toHaveLength(2)
-  })
-  it.each([401, 402, 403, 451, 500])("keeps HTTP%i terminal, uncached and credential-safe", async (status) => {
-    const { provider } = await bind(); const fetch = stubFetch(() => new Response(JSON.stringify({ error: SECRET }), { status }))
-    for (let i = 0; i < 2; i++) {
-      const error = await Effect.runPromise(provider.execute({ query: "q" }).pipe(Effect.flip))
-      expect(HttpClientError.isHttpClientError(error)).toBe(false); expect(String(error)).toContain(String(status)); expect(String(error)).not.toContain(SECRET)
-    }
-    expect(fetch.calls).toHaveLength(2)
-  })
+    {
+      results: [
+        {
+          url: "https://example.com",
+          title: "A",
+          highlights: { code: "TIMEOUT", message: SECRET, highlights: null },
+        },
+      ],
+    },
+    {
+      results: [
+        {
+          url: "https://example.com",
+          title: "A",
+          highlights: { code: "SUCCESS", highlights: [SECRET, 2] },
+        },
+      ],
+    },
+  ])(
+    "rejects partial/failed/malformed outputs without caching or leaking payloads",
+    async (body) => {
+      const { provider } = await bind()
+      const fetch = stubFetch(() => jsonResponse(body))
+      for (let i = 0; i < 2; i++) {
+        const error = await Effect.runPromise(provider.execute({ query: "q" }).pipe(Effect.flip))
+        expect(String(error)).not.toContain(SECRET)
+        expect(JSON.stringify(error)).not.toContain(JSON.stringify(SECRET).slice(1, -1))
+        expect(String(error)).toMatch(
+          /Invalid Context.dev response|incomplete|Highlights unavailable/,
+        )
+      }
+      expect(fetch.calls).toHaveLength(2)
+    },
+  )
+  it.each([401, 402, 403, 451, 500])(
+    "keeps HTTP%i terminal, uncached and credential-safe",
+    async (status) => {
+      const { provider } = await bind()
+      const fetch = stubFetch(() => new Response(JSON.stringify({ error: SECRET }), { status }))
+      for (let i = 0; i < 2; i++) {
+        const error = await Effect.runPromise(provider.execute({ query: "q" }).pipe(Effect.flip))
+        expect(HttpClientError.isHttpClientError(error)).toBe(false)
+        expect(String(error)).toContain(String(status))
+        expect(String(error)).not.toContain(SECRET)
+      }
+      expect(fetch.calls).toHaveLength(2)
+    },
+  )
   it("does not leak transport exceptions", async () => {
-    const { provider } = await bind(); stubFetch(() => { throw new Error(SECRET) })
+    const { provider } = await bind()
+    stubFetch(() => {
+      throw new Error(SECRET)
+    })
     const error = await Effect.runPromise(provider.execute({ query: "q" }).pipe(Effect.flip))
-    expect(String(error)).toContain("Context.dev request failed"); expect(String(error)).not.toContain(SECRET)
+    expect(String(error)).toContain("Context.dev request failed")
+    expect(String(error)).not.toContain(SECRET)
   })
   it("drops an invalid reflected Retry-After value from typed429 metadata", async () => {
-    const { provider } = await bind(); stubFetch(() => new Response(SECRET, { status: 429, headers: { "Retry-After": SECRET } }))
-    const error = await Effect.runPromise(provider.execute({ query: "private query" }).pipe(Effect.flip))
-    expect(HttpClientError.isHttpClientError(error)).toBe(true); expect(JSON.stringify(error)).not.toContain(SECRET)
-    if (HttpClientError.isHttpClientError(error)) expect(error.response?.headers).not.toHaveProperty("retry-after")
+    const { provider } = await bind()
+    stubFetch(() => new Response(SECRET, { status: 429, headers: { "Retry-After": SECRET } }))
+    const error = await Effect.runPromise(
+      provider.execute({ query: "private query" }).pipe(Effect.flip),
+    )
+    expect(HttpClientError.isHttpClientError(error)).toBe(true)
+    expect(JSON.stringify(error)).not.toContain(SECRET)
+    if (HttpClientError.isHttpClientError(error))
+      expect(error.response?.headers).not.toHaveProperty("retry-after")
   })
   it("isolates cache entries by resolved credential", async () => {
     const { harness, provider } = await bind({}, ["key-one", "key-one", "key-two"])
     const fetch = stubFetch(() => jsonResponse(fixture()))
-    await harness.run(provider.execute({ query: "same" })); await harness.run(provider.execute({ query: "same" }))
+    await harness.run(provider.execute({ query: "same" }))
+    await harness.run(provider.execute({ query: "same" }))
     expect(fetch.calls).toHaveLength(2)
   })
 })

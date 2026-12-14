@@ -43,7 +43,7 @@ These are copied verbatim. Edit them in every file that carries them, then updat
 | the `Effect.forkScoped` rebind subscription | all except anysearch, keenable, youcom | A rotated or deleted key must rebind the provider without a restart; the three keyless files bind at startup and never rebind. One failed rebind is warned about and retried by the next event -- the subscription itself must survive a host-side defect |
 | the marker-delimited Streamable HTTP MCP session client | zai-coding-search, zhipu-coding-search | One initialized session per cache miss, JSON/SSE framing, schema-driven arguments and best-effort cleanup. The block is compared byte-for-byte between the two files because no shared module may be imported |
 
-Files with no date field (anysearch, jina, linkup, ollama) must not carry `parseSearchDate`. The structure test asserts that too.
+Files with no date field (anysearch, context-dev, jina, linkup, ollama) must not carry `parseSearchDate`. The structure test asserts that too.
 
 `timedSignal` is not optional: OpenCode's own providers each bound themselves at 25s, and `WebSearch.query` applies no deadline around `execute`. `withRequestSignal` keeps one controller alive across fetch and body reading and aborts it on scope exit. Call it only for a real dispatch, after cache and credential checks. Body readers must recognize both a `TimeoutError` rejection and a timeout in the scoped signal's reason. `test/structure.test.ts` guards shared-copy consistency; `test/request-lifecycle.test.ts` exercises deadlines and cancellation before and after headers across every adapter.
 
@@ -88,6 +88,7 @@ For live checks, have the test process inherit credentials or pass them internal
 | `test/anysearch-search.test.ts` | AnySearch's anonymous binding and conditional Bearer header, the routing knobs, the FORMAT json-or-markdown rule, the 1-10 clamp, and the 402/HTTP/envelope reports |
 | `test/bocha-search.test.ts` | Bocha's request body and knobs, the `dateLastCrawled` UTC+8 rewrite, and the 401/403/429 reports |
 | `test/brave-search.test.ts` | Brave-specific request construction and env knobs |
+| `test/context-dev-search.test.ts` | Context.dev request and Highlights mapping, query bounds, credential-isolated cache, incomplete responses, static errors and typed throttling |
 | `test/deepseek-search.test.ts` | DeepSeek's request body, the 1-50 count clamp, `summary`-to-content with its empty-string fallback, the `results` envelope, and the null date |
 | `test/doubao-search.test.ts` | Doubao's PascalCase request body, the 1-50 count clamp, the warn-and-drop closed-set knobs, the `Content`/`Summary`/`Snippet` fallback under both content modes, the code-point cut, both `PublishTime` shapes, and the business error that rides HTTP 200 |
 | `test/jina-search.test.ts` | The one provider whose deadline default varies by mode |

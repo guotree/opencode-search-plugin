@@ -229,7 +229,7 @@ Search providers work independently of the model consuming their results: choosi
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `<PROVIDER>_CACHE_TTL` | `600000` | Duration in milliseconds to reuse cached responses for identical normalized queries (`0` disables caching). A hit refreshes the entry's recency so hot queries survive eviction; an empty result set is remembered for at most 30 seconds so a transient upstream wobble does not lock retries out for the full window |
+| `<PROVIDER>_CACHE_TTL` | `600000` | Duration in milliseconds to reuse cached responses for repeated queries (`0` disables caching); see the provider-specific cache identity below. A hit refreshes the entry's recency so hot queries survive eviction; an empty result set is remembered for at most 30 seconds so a transient upstream wobble does not lock retries out for the full window |
 | `<PROVIDER>_TIMEOUT` | `25000` | Deadline in milliseconds covering the request and response-body reading (`0` removes the deadline while preserving cancellation in both phases) |
 
 ### AnySearch
@@ -267,9 +267,9 @@ Search providers work independently of the model consuming their results: choosi
 | `CONTEXT_DEV_MAX_RESULTS` | `10` | Results per search, clamped to 1–100 |
 | `OSP_CONTEXT_DEV_API_KEY` | — | Required; a Context.dev API key with `data:execute` permission |
 
-Select `"osp-context-dev"` in `websearch.provider`, or configure the key through `/connect`. Requests use `POST https://api.context.dev/v1/web/search` with Highlights enabled and a 4000-character passage budget per result. Get a key from [Context.dev](https://docs.context.dev/account/api-keys); [search and Highlights consume credits](https://docs.context.dev/account/credits).
+Configure the key through `/connect` or `OSP_CONTEXT_DEV_API_KEY`, then choose Context.dev in the provider picker or set `websearch.provider` to `"osp-context-dev"`. Requests use `POST https://api.context.dev/v1/web/search` with Highlights enabled and a 4000-character passage budget per result. Get a key from [Context.dev](https://docs.context.dev/account/api-keys); [search and Highlights consume credits](https://docs.context.dev/account/credits).
 
-Queries must contain 1–500 Unicode code points after trimming outer whitespace; interior whitespace is sent unchanged. Results use the returned Highlights, not full pages or descriptions. Partial responses, failed Highlights and malformed responses fail without caching a successful result. Repeated complete searches use the shared cache, isolated by the resolved credential and exact trimmed query so quoted whitespace remains significant. HTTP 429 preserves the host's typed throttle contract; provider error bodies and transport details are omitted from errors. No live-model research or provider quality comparison is implied by the native integration checks.
+Queries must contain 1–500 Unicode code points after trimming outer whitespace; interior whitespace is sent unchanged. Results use the returned Highlights, not full pages or descriptions. Partial responses, failed Highlights and malformed responses fail without caching a successful result. Repeated complete searches use the shared cache, isolated by the resolved credential and exact trimmed query so quoted whitespace remains significant. HTTP 429 preserves the host's typed throttle contract; provider error bodies and transport details are omitted from errors.
 
 ### DeepSeek
 
@@ -535,8 +535,8 @@ The official plan documentation currently describes each Web Search MCP call as 
 ## How a query flows
 
 1. OpenCode issues a search request to the active provider.
-2. The normalized query (trimmed of leading/trailing whitespace with internal whitespace collapsed) is checked against an in-memory cache. Cache hits return immediately without an external API request.
-3. On a cache miss, the API key is freshly resolved so that keys rotated in `/connect` take effect immediately.
+2. Most providers check an in-memory cache using the normalized query (outer whitespace trimmed, internal whitespace collapsed). Context.dev resolves its credential before cache lookup and uses its fingerprint plus the exact trimmed query, preserving internal whitespace. Cache hits return without an external API request.
+3. On a cache miss, providers resolve the API key for the request; Context.dev uses the credential already resolved for its cache lookup.
 4. The request and response-body reading share one cancellation scope and deadline (`<PROVIDER>_TIMEOUT`, default 25s). Cancellation also aborts an in-progress body download, including when the deadline is disabled. Exiting the scope aborts any unconsumed response body.
 5. The response is schema-validated, mapped to `{ url, title, content, time }`, and cached for subsequent identical queries.
 

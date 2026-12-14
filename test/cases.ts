@@ -114,10 +114,14 @@ export const PROVIDER_CASES: readonly ProviderCase[] = [
     displayName: "Context.dev",
     envKey: "OSP_CONTEXT_DEV_API_KEY",
     response: {
-      results: [{
-        title: "Context hit", url: "https://example.com/context", description: "Description",
-        highlights: { code: "SUCCESS", highlights: ["Relevant passage"] },
-      }],
+      results: [
+        {
+          title: "Context hit",
+          url: "https://example.com/context",
+          description: "Description",
+          highlights: { code: "SUCCESS", highlights: ["Relevant passage"] },
+        },
+      ],
     },
     expected: [{ url: "https://example.com/context", title: "Context hit", content: "Relevant passage" }],
   },

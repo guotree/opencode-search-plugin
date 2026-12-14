@@ -17,8 +17,16 @@ const ContextResponse = Schema.Struct({
 })
 const ID = "osp-context-dev"
 
-function toResult(item: { url: string; title?: string | undefined }, content: string) {
-  return { url: item.url, title: item.title || item.url, content, time: {} }
+function toResult(item: {
+  url: string
+  title?: string | undefined
+}, content: string) {
+  return {
+    url: item.url,
+    title: item.title || item.url,
+    content,
+    time: {},
+  }
 }
 type SearchResult = ReturnType<typeof toResult>
 const ERROR_DETAIL_CHARS = 300
@@ -184,7 +192,11 @@ export const effect = (ctx: Plugin.Context) =>
                     Authorization: "Bearer " + key,
                   },
                   redirect: "error",
-                  body: JSON.stringify({ query: wireQuery, numResults: SEARCH_SIZE, highlightsOptions: { enabled: true, maxCharacters: 4000 } }),
+                  body: JSON.stringify({
+                    query: wireQuery,
+                    numResults: SEARCH_SIZE,
+                    highlightsOptions: { enabled: true, maxCharacters: 4000 },
+                  }),
                   signal,
                 }),
                 catch: (error) => error instanceof Error && error.name === "TimeoutError"
@@ -194,10 +206,15 @@ export const effect = (ctx: Plugin.Context) =>
 
               if (response.status === 429) {
                 const retry = response.headers.get("Retry-After")
-                const validRetry = retry !== null && (/^\d+$/.test(retry) || /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(retry))
+                const validRetry = retry !== null && (
+                  /^\d+$/.test(retry) ||
+                  /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(retry)
+                )
                 return yield* Effect.fail(rateLimitError(
                   new Response(null, { status: 429, headers: validRetry ? { "Retry-After": retry } : {} }),
-                  "https://api.context.dev/v1/web/search", "POST", "Context.dev API error 429",
+                  "https://api.context.dev/v1/web/search",
+                  "POST",
+                  "Context.dev API error 429",
                 ))
               }
               if (!response.ok) {
@@ -221,7 +238,9 @@ export const effect = (ctx: Plugin.Context) =>
                 Effect.mapError(() => new Error("Invalid Context.dev response")),
               )
               if (body.partial) return yield* Effect.fail(new Error("Context.dev returned incomplete results"))
-              if (body.results.some((item) => item.highlights.code !== "SUCCESS" || item.highlights.highlights === null)) {
+              if (body.results.some((item) =>
+                item.highlights.code !== "SUCCESS" || item.highlights.highlights === null,
+              )) {
                 return yield* Effect.fail(new Error("Context.dev Highlights unavailable"))
               }
               const results = body.results.slice(0, SEARCH_SIZE).map((item) =>

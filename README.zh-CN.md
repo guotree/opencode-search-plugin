@@ -229,7 +229,7 @@ AnySearch、Keenable 与 You.com 是例外情况。三者均包含匿名层级�
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `<PROVIDER>_CACHE_TTL` | `600000` | 相同归一化查询复用缓存响应的毫秒数（`0` 表示禁用缓存）。命中会刷新条目的最近使用顺序，常用查询不会被先来后到挤出；空结果最多记忆 30 秒，避免上游偶发抖动把重试锁死整个缓存窗口 |
+| `<PROVIDER>_CACHE_TTL` | `600000` | 重复查询复用缓存响应的毫秒数（`0` 表示禁用缓存）；具体缓存标识见下方查询处理流程。命中会刷新条目的最近使用顺序，常用查询不会被先来后到挤出；空结果最多记忆 30 秒，避免上游偶发抖动把重试锁死整个缓存窗口 |
 | `<PROVIDER>_TIMEOUT` | `25000` | 覆盖请求和响应正文读取的超时毫秒数（`0` 取消超时限制，两个阶段均保留取消信号） |
 
 ### AnySearch
@@ -267,9 +267,9 @@ AnySearch、Keenable 与 You.com 是例外情况。三者均包含匿名层级�
 | `CONTEXT_DEV_MAX_RESULTS` | `10` | 每次搜索的结果数，限制在 1–100 |
 | `OSP_CONTEXT_DEV_API_KEY` | — | 必填；具有 `data:execute` 权限的 Context.dev API key |
 
-在 `websearch.provider` 选择 `"osp-context-dev"`，或通过 `/connect` 配置 key。请求调用 `POST https://api.context.dev/v1/web/search`，默认启用 Highlights，每条结果的相关段落上限为 4000 字符。参阅 [API key 指南](https://docs.context.dev/account/api-keys)及[搜索与 Highlights 积分说明](https://docs.context.dev/account/credits)。
+通过 `/connect` 或 `OSP_CONTEXT_DEV_API_KEY` 配置 key，然后在 provider 选择器中选择 Context.dev，或将 `websearch.provider` 设为 `"osp-context-dev"`。请求调用 `POST https://api.context.dev/v1/web/search`，默认启用 Highlights，每条结果的相关段落上限为 4000 字符。参阅 [API key 指南](https://docs.context.dev/account/api-keys)及[搜索与 Highlights 积分说明](https://docs.context.dev/account/credits)。
 
-查询两端去除空白后必须为 1–500 个 Unicode 码点，内部空白保持不变。结果使用返回的 Highlights，不使用整页正文或简介。部分响应、Highlights 失败或响应格式错误会直接报错，不会缓存为成功结果。完整结果使用通用缓存，按实际凭证和两端去空白后的完整查询隔离，以保留引号内空白的含义。HTTP 429 保留宿主所需的限流错误类型；错误消息不附带供应商响应正文或传输异常细节。原生集成验证不代表已运行真实模型研究任务或比较搜索质量。
+查询两端去除空白后必须为 1–500 个 Unicode 码点，内部空白保持不变。结果使用返回的 Highlights，不使用整页正文或简介。部分响应、Highlights 失败或响应格式错误会直接报错，不会缓存为成功结果。完整结果使用通用缓存，按实际凭证和两端去空白后的完整查询隔离，以保留引号内空白的含义。HTTP 429 保留宿主所需的限流错误类型；错误消息不附带供应商响应正文或传输异常细节。
 
 ### DeepSeek
 
@@ -535,8 +535,8 @@ Z.ai 是智谱的国际站，拥有独立的账号体系：密钥从 [z.ai](http
 ## 查询处理流程
 
 1. OpenCode 向当前分配的 provider 发起搜索请求。
-2. 归一化后的搜索词（去除首尾空白并合并多余空格）优先匹配内存缓存。命中缓存时直接返回结果，不发起外部 API 请求。
-3. 未命中缓存时，重新解析 API key，确保在 `/connect` 中轮换的密钥即时生效。
+2. 大多数 provider 使用归一化后的查询（去除首尾空白并合并内部空白）匹配内存缓存。Context.dev 在查询缓存前先解析凭证，再以凭证指纹和仅去除首尾空白的完整查询作为标识，保留内部空白。命中缓存时不发起外部 API 请求。
+3. 未命中缓存时，provider 解析用于请求的 API key；Context.dev 使用查询缓存前已解析的凭证。
 4. 请求和响应正文读取共用一个取消作用域及期限（`<PROVIDER>_TIMEOUT`，默认 25s）。即使关闭超时，取消仍会中止正在进行的正文下载；退出作用域时也会中止未消费的响应正文。
 5. 返回的数据经过 schema 校验，映射为 `{ url, title, content, time }` 并写入缓存供后续相同查询复用。
 
