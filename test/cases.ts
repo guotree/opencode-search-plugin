@@ -108,6 +108,20 @@ export const PROVIDER_CASES: readonly ProviderCase[] = [
     ],
   },
   {
+    file: "context-dev-search",
+    pluginID: "context-dev-search",
+    providerID: "osp-context-dev",
+    displayName: "Context.dev",
+    envKey: "OSP_CONTEXT_DEV_API_KEY",
+    response: {
+      results: [{
+        title: "Context hit", url: "https://example.com/context", description: "Description",
+        highlights: { code: "SUCCESS", highlights: ["Relevant passage"] },
+      }],
+    },
+    expected: [{ url: "https://example.com/context", title: "Context hit", content: "Relevant passage" }],
+  },
+  {
     file: "deepseek-search",
     pluginID: "deepseek-search",
     providerID: "osp-deepseek",

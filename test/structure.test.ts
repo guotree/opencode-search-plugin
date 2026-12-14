@@ -247,6 +247,7 @@ const WITH_TIMEOUT = [
   "anysearch-search",
   "bocha-search",
   "brave-search",
+  "context-dev-search",
   "deepseek-search",
   "doubao-search",
   "jina-search",

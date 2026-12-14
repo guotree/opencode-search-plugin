@@ -33,14 +33,14 @@ On your first search, OpenCode prompts you to select a search provider. Set `web
 
 `"random"` selects an available provider and keeps using it within the session. A rate limit recognized by the host can move the session to another provider. Pinning an ID such as `"osp-brave"` keeps that provider selected even when a request fails; `false` disables web search.
 
-All twenty-four adapters preserve OpenCode's typed HTTP 429 contract and the standard `Retry-After` header. An ordinary error containing "429" is insufficient. Yuanbao also converts its documented `RequestLimitExceeded` business error; other error statuses are not reclassified as throttles. The host owns switching and cooldowns: within one WebSearch service instance, sessions share provider cooldowns, and a missing or invalid `Retry-After` defaults to 60 seconds in OpenCode 2.2.5. Random failover and cooldown exclusion were exercised with simulated Brave and Zhipu responses in an isolated 2.2.5 host; Yuanbao was verified separately with simulated responses.
+All twenty-five adapters preserve OpenCode's typed HTTP 429 contract and the standard `Retry-After` header. An ordinary error containing "429" is insufficient. Yuanbao also converts its documented `RequestLimitExceeded` business error; other error statuses are not reclassified as throttles. The host owns switching and cooldowns: within one WebSearch service instance, sessions share provider cooldowns, and a missing or invalid `Retry-After` defaults to 60 seconds in OpenCode 2.2.5. Random failover and cooldown exclusion were exercised with simulated Brave and Zhipu responses in an isolated 2.2.5 host; Yuanbao was verified separately with simulated responses.
 
 <!-- TODO: replace this comment with a 10-second GIF:
      set websearch.provider -> ask a question -> provider responds with sources -->
 
 ## Supported providers
 
-[AnySearch](https://www.anysearch.com/) · [Bocha](https://bocha.ai/) · [Brave Search](https://brave.com/search/api/) · [DeepSeek](https://api-docs.deepseek.com/guides/search/) · [Doubao](https://www.volcengine.com/product/SearchInfinity) · [Jina](https://jina.ai/) · [Kagi](https://kagi.com/) · [Keenable](https://keenable.ai/) · [Linkup](https://www.linkup.so/) · [Metaso](https://metaso.cn/) · [Moonshot](https://platform.kimi.ai/) · [Moonshot CN](https://platform.kimi.com/) · [Ollama](https://ollama.com/) · [Perplexity](https://www.perplexity.ai/) · [Querit](https://querit.ai/) · [SerpApi](https://serpapi.com/) · [Serper](https://serper.dev/) · [StepFun](https://platform.stepfun.com/) · [You.com](https://you.com/) · [Yuanbao](https://cloud.tencent.com/document/product/1806) · [Z.ai](https://z.ai/) · [Z.ai Coding Plan](https://docs.z.ai/devpack/mcp/search-mcp-server) · [Zhipu](https://bigmodel.cn/) · [Zhipu Coding Plan](https://docs.bigmodel.cn/cn/coding-plan/mcp/search-mcp-server)
+[AnySearch](https://www.anysearch.com/) · [Bocha](https://bocha.ai/) · [Brave Search](https://brave.com/search/api/) · [Context.dev](https://www.context.dev/) · [DeepSeek](https://api-docs.deepseek.com/guides/search/) · [Doubao](https://www.volcengine.com/product/SearchInfinity) · [Jina](https://jina.ai/) · [Kagi](https://kagi.com/) · [Keenable](https://keenable.ai/) · [Linkup](https://www.linkup.so/) · [Metaso](https://metaso.cn/) · [Moonshot](https://platform.kimi.ai/) · [Moonshot CN](https://platform.kimi.com/) · [Ollama](https://ollama.com/) · [Perplexity](https://www.perplexity.ai/) · [Querit](https://querit.ai/) · [SerpApi](https://serpapi.com/) · [Serper](https://serper.dev/) · [StepFun](https://platform.stepfun.com/) · [You.com](https://you.com/) · [Yuanbao](https://cloud.tencent.com/document/product/1806) · [Z.ai](https://z.ai/) · [Z.ai Coding Plan](https://docs.z.ai/devpack/mcp/search-mcp-server) · [Zhipu](https://bigmodel.cn/) · [Zhipu Coding Plan](https://docs.bigmodel.cn/cn/coding-plan/mcp/search-mcp-server)
 
 ## Why this exists
 
@@ -194,6 +194,7 @@ In OpenCode's `/connect` settings, each provider is labeled with an `(osp)` suff
 | AnySearch | `osp-anysearch` | `OSP_ANYSEARCH_API_KEY` | yes | Free tier per IP; intent routing, `cn` / `intl` zones |
 | Bocha | `osp-bocha` | `OSP_BOCHA_API_KEY` | no | Bing-compatible results; billed per search, and by token when summaries are requested |
 | Brave Search | `osp-brave` | `OSP_BRAVE_API_KEY` | no | Independent index, 20 results max |
+| Context.dev | `osp-context-dev` | `OSP_CONTEXT_DEV_API_KEY` | no | Query-relevant Highlights by default; requires an API key and credits |
 | DeepSeek | `osp-deepseek` | `OSP_DEEPSEEK_API_KEY` | no | In-house index; $0.75 per 1,000 successful requests; 5 QPS rate limit |
 | Doubao | `osp-doubao` | `OSP_DOUBAO_API_KEY` | no | Volcengine's Doubao Search (Custom version); 500 free searches per month per account, billed per search after that; long page body per hit (cut to a code-point budget by default), up to 50 results, source-authority and time filters |
 | Jina | `osp-jina` | `OSP_JINA_API_KEY` | no | Full-page content is opt-in due to token-based billing |
@@ -258,6 +259,17 @@ Search providers work independently of the model consuming their results: choosi
 | `BRAVE_COUNTRY` | — | Two-letter country code, or `ALL` |
 | `BRAVE_LANG` | — | Result language code, e.g., `en`, `zh-hans`, `pt-br` |
 | `BRAVE_FRESHNESS` | — | Time filter: `pd` (24h), `pw` (7d), `pm` (31d), `py` (365d), or `YYYY-MM-DDtoYYYY-MM-DD` |
+
+### Context.dev
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `CONTEXT_DEV_MAX_RESULTS` | `10` | Results per search, clamped to 1–100 |
+| `OSP_CONTEXT_DEV_API_KEY` | — | Required; a Context.dev API key with `data:execute` permission |
+
+Select `"osp-context-dev"` in `websearch.provider`, or configure the key through `/connect`. Requests use `POST https://api.context.dev/v1/web/search` with Highlights enabled and a 4000-character passage budget per result. Get a key from [Context.dev](https://docs.context.dev/account/api-keys); [search and Highlights consume credits](https://docs.context.dev/account/credits).
+
+Queries must contain 1–500 Unicode code points after trimming outer whitespace; interior whitespace is sent unchanged. Results use the returned Highlights, not full pages or descriptions. Partial responses, failed Highlights and malformed responses fail without caching a successful result. Repeated complete searches use the shared cache, isolated by the resolved credential and exact trimmed query so quoted whitespace remains significant. HTTP 429 preserves the host's typed throttle contract; provider error bodies and transport details are omitted from errors. No live-model research or provider quality comparison is implied by the native integration checks.
 
 ### DeepSeek
 
