@@ -12,7 +12,7 @@ function toResult(item: { url: string; title?: string; published_at?: string }, 
     url: item.url,
     title: item.title || item.url,
     content: trimContent(content),
-    time: Number.isNaN(published) ? {} : { published },
+    time: Number.isFinite(published) ? { published } : {},
   }
 }
 type SearchResult = ReturnType<typeof toResult>
