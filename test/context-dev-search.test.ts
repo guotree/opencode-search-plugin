@@ -11,7 +11,7 @@ const fixture = (passages: string[] = ["First", "Second"]) => ({
       title: "Source",
       url: "https://example.com/source",
       description: "not a Highlight",
-      highlights: { code: "SUCCESS", highlights: passages },
+      highlights: passages,
     },
   ],
 })
@@ -39,7 +39,7 @@ describe("context-dev-search", () => {
     expect(await harness.run(provider.execute({ query: "  hello   world " }))).toEqual([
       { url: "https://example.com/source", title: "Source", content: "First\n\nSecond", time: {} },
     ])
-    expect(fetch.calls[0]!.url.href).toBe("https://api.context.dev/v1/web/search")
+    expect(fetch.calls[0]!.url.href).toBe("https://api.context.dev/v1/search")
     expect(fetch.calls[0]!.init).toMatchObject({
       method: "POST",
       redirect: "error",
@@ -47,8 +47,8 @@ describe("context-dev-search", () => {
     })
     expect(fetch.calls[0]!.body).toEqual({
       query: "hello   world",
-      numResults: 10,
-      highlightsOptions: { enabled: true, maxCharacters: 4000 },
+      limit: 10,
+      index: { id: "web", highlights: { maxCharacters: 4000 } },
     })
   })
   it.each([
@@ -58,7 +58,7 @@ describe("context-dev-search", () => {
     const { harness, provider } = await bind({ CONTEXT_DEV_MAX_RESULTS: value })
     const fetch = stubFetch(() => jsonResponse({ results: [] }))
     await harness.run(provider.execute({ query: "q" }))
-    expect(fetch.calls[0]!.body).toMatchObject({ numResults: count })
+    expect(fetch.calls[0]!.body).toMatchObject({ limit: count })
   })
   it.each([" ", "x".repeat(501)])(
     "rejects unsupported query length before network",
@@ -69,34 +69,15 @@ describe("context-dev-search", () => {
       expect(fetch.calls).toHaveLength(0)
     },
   )
-  it("does not substitute a description for empty successful passages", async () => {
+  it("uses description when Highlights are empty", async () => {
     const { harness, provider } = await bind()
     stubFetch(() => jsonResponse(fixture([])))
-    expect(await harness.run(provider.execute({ query: "q" }))).toMatchObject([{ content: "" }])
+    expect(await harness.run(provider.execute({ query: "q" }))).toMatchObject([{ content: "not a Highlight" }])
   })
   it.each([
-    { results: [], partial: true },
     { results: null },
-    {
-      results: [
-        {
-          url: "https://example.com",
-          title: "A",
-          highlights: { code: "TIMEOUT", message: SECRET, highlights: null },
-        },
-      ],
-    },
-    {
-      results: [
-        {
-          url: "https://example.com",
-          title: "A",
-          highlights: { code: "SUCCESS", highlights: [SECRET, 2] },
-        },
-      ],
-    },
   ])(
-    "rejects partial/failed/malformed outputs without caching or leaking payloads",
+    "rejects malformed envelopes without caching or leaking payloads",
     async (body) => {
       const { provider } = await bind()
       const fetch = stubFetch(() => jsonResponse(body))
@@ -151,5 +132,46 @@ describe("context-dev-search", () => {
     await harness.run(provider.execute({ query: "same" }))
     await harness.run(provider.execute({ query: "same" }))
     expect(fetch.calls).toHaveLength(2)
+  })
+  it("preserves healthy hits and drops missing URLs in a partial page", async () => {
+    const { harness, provider } = await bind()
+    stubFetch(() => jsonResponse({
+      results: [
+        null,
+        {},
+        { url: " " },
+        ...fixture().results,
+        { url: "https://example.com/fallback", title: null, description: "fallback" },
+      ],
+      partial: true,
+    }))
+    expect(await harness.run(provider.execute({ query: "q" }))).toMatchObject([
+      { content: "First\n\nSecond" },
+      { url: "https://example.com/fallback", title: "https://example.com/fallback", content: "fallback" },
+    ])
+  })
+  it("bounds Unicode content and maps publication dates", async () => {
+    const { harness, provider } = await bind({ CONTEXT_DEV_CONTENT_CHARS: "3" })
+    stubFetch(() => jsonResponse({
+      results: [{
+        url: "https://example.com",
+        highlights: ["😀😀😀😀"],
+        published_at: "2026-12-15T12:00:00Z",
+      }],
+    }))
+    expect(await harness.run(provider.execute({ query: "q" }))).toMatchObject([{
+      content: "😀😀😀…",
+      time: { published: Date.parse("2026-12-15T12:00:00Z") },
+    }])
+  })
+  it("retains HTTP status when an error body fails without exposing its cause", async () => {
+    const { provider } = await bind()
+    stubFetch(() => new Response(new ReadableStream({
+      start(controller) { controller.error(new Error(SECRET)) },
+    }), { status: 403 }))
+    const error = await Effect.runPromise(provider.execute({ query: "q" }).pipe(Effect.flip))
+    expect(String(error)).toContain("403")
+    expect(String(error)).toContain("data:execute")
+    expect(String(error)).not.toContain(SECRET)
   })
 })

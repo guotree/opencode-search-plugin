@@ -11,7 +11,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Context.dev (`osp-context-dev`, `plugins/context-dev-search.ts`) with API-key
   authentication and query-relevant Highlights enabled by default. The provider
   uses the existing `/connect`, cache, deadline and typed HTTP 429 contracts;
-  incomplete or failed Highlights are reported without caching success.
+  missing Highlights use descriptions and malformed hits are skipped.
 
 ## [4.7.1] - 2026-11-09
 

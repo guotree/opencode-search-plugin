@@ -119,7 +119,7 @@ export const PROVIDER_CASES: readonly ProviderCase[] = [
           title: "Context hit",
           url: "https://example.com/context",
           description: "Description",
-          highlights: { code: "SUCCESS", highlights: ["Relevant passage"] },
+          highlights: ["Relevant passage"],
         },
       ],
     },

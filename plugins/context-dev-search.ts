@@ -3,42 +3,19 @@ import { Plugin } from "@opencode/plugin/effect"
 import { Effect, Schema, Stream } from "effect"
 import { HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http"
 
-const ContextResult = Schema.Struct({
-  url: Schema.String,
-  title: Schema.optional(Schema.String),
-  highlights: Schema.Struct({
-    code: Schema.String,
-    highlights: Schema.NullOr(Schema.Array(Schema.String)),
-  }),
-})
-const ContextResponse = Schema.Struct({
-  results: Schema.Array(ContextResult),
-  partial: Schema.optional(Schema.Boolean),
-})
+const ContextResponse = Schema.Struct({ results: Schema.Array(Schema.Unknown) })
 const ID = "osp-context-dev"
 
-function toResult(item: {
-  url: string
-  title?: string | undefined
-}, content: string) {
+function toResult(item: { url: string; title?: string; published_at?: string }, content: string) {
+  const published = parseSearchDate(item.published_at)
   return {
     url: item.url,
     title: item.title || item.url,
-    content,
-    time: {},
+    content: trimContent(content),
+    time: Number.isNaN(published) ? {} : { published },
   }
 }
 type SearchResult = ReturnType<typeof toResult>
-const ERROR_DETAIL_CHARS = 300
-
-function boundDetail(detail: string): string {
-  if (detail.length <= ERROR_DETAIL_CHARS) return detail
-  const points = [...detail]
-  if (points.length <= ERROR_DETAIL_CHARS) return detail
-  return points.slice(0, ERROR_DETAIL_CHARS).join("") + "… [truncated]"
-}
-
-
 function envInt(name: string, fallback: number): number {
   const raw = (process.env[name] ?? "").trim()
   if (raw === "") return fallback
@@ -46,14 +23,56 @@ function envInt(name: string, fallback: number): number {
   return Number.isInteger(value) && value >= 0 ? value : fallback
 }
 
-function envStr(name: string): string {
-  return (process.env[name] ?? "").trim()
+const RELATIVE_MS: Record<string, number> = {
+  minute: 60_000,
+  hour: 3_600_000,
+  day: 86_400_000,
+  week: 604_800_000,
+  month: 2_592_000_000,
+  year: 31_536_000_000,
+  分钟: 60_000,
+  小时: 3_600_000,
+  天: 86_400_000,
+  周: 604_800_000,
+  个月: 2_592_000_000,
+  月: 2_592_000_000,
+  年: 31_536_000_000,
 }
 
+const RELATIVE_DATE =
+  /^(\d+)\s*(minute|hour|day|week|month|year|分钟|小时|天|周|个月|月|年)s?\s*(?:ago|前)$/i
+
+const ABSOLUTE_DATE = [
+  /^\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}$/, // "3 Jan 2022", "31 Mar 2026"
+  /^[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}$/, // "Sep 30, 2026", "Jan 27, 2025"
+  /^\d{4}-\d{2}-\d{2}$/, // "2026-10-16"
+  // ISO 8601 with a time component, which Brave returns on `page_age`.
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/,
+]
+
+function parseSearchDate(value: string | undefined): number {
+  const text = value?.trim()
+  if (!text) return NaN
+
+  const relative = RELATIVE_DATE.exec(text)
+  if (relative) {
+    const unit = relative[2] !== undefined ? RELATIVE_MS[relative[2].toLowerCase()] : undefined
+    const amount = Number(relative[1])
+    if (unit === undefined || !Number.isFinite(amount)) return NaN
+    return Date.now() - amount * unit
+  }
+
+  // Only trust Date.parse on shapes these providers actually emit -- its lenient
+  // parser invents a year for strings like "Nov 1", which would date the result
+  // to 2001.
+  return ABSOLUTE_DATE.some((shape) => shape.test(text)) ? Date.parse(text) : NaN
+}
 
 const CACHE_TTL = envInt("CONTEXT_DEV_CACHE_TTL", 600_000)
 const SEARCH_TIMEOUT = envInt("CONTEXT_DEV_TIMEOUT", 25_000)
 const SEARCH_SIZE = Math.min(Math.max(envInt("CONTEXT_DEV_MAX_RESULTS", 10), 1), 100)
+
+const CONTENT_CHARS = envInt("CONTEXT_DEV_CONTENT_CHARS", 4000)
 
 const CACHE_LIMIT = 200
 // A transient upstream wobble can produce an empty answer, and locking
@@ -133,6 +152,20 @@ function rateLimitError(
   })
 }
 
+function trimContent(text: string): string {
+  if (CONTENT_CHARS <= 0 || text.length <= CONTENT_CHARS) return text
+  const points = [...text]
+  if (points.length <= CONTENT_CHARS) return text
+  return points.slice(0, CONTENT_CHARS).join("") + "…"
+}
+
+function statusMessage(status: number): string {
+  const guidance = status === 401 ? ": invalid API key; reconnect Context.dev" :
+    status === 402 ? ": insufficient credits; check the Context.dev account balance" :
+    status === 403 ? ": access denied; check data:execute permission and access policies" : ""
+  return "Context.dev API error " + status + guidance
+}
+
 export const effect = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
     yield* ctx.integration.transform((editor) => {
@@ -178,13 +211,13 @@ export const effect = (ctx: Plugin.Context) =>
             if (!key) {
               return yield* Effect.fail(new Error("Connect Context.dev in /connect, or set OSP_CONTEXT_DEV_API_KEY"))
             }
-            const identity = createHash("sha256").update(key).digest("hex") + "\0" + wireQuery
+            const identity = createHash("sha256").update(key).digest("hex") + "\0" + cacheKey(wireQuery)
             const cached = readCache(identity)
             if (cached) return cached
 
             return yield* withRequestSignal(SEARCH_TIMEOUT, (signal) => Effect.gen(function* () {
               const response = yield* Effect.tryPromise({
-                try: () => fetch("https://api.context.dev/v1/web/search", {
+                try: () => fetch("https://api.context.dev/v1/search", {
                   method: "POST",
                   headers: {
                     Accept: "application/json",
@@ -194,8 +227,8 @@ export const effect = (ctx: Plugin.Context) =>
                   redirect: "error",
                   body: JSON.stringify({
                     query: wireQuery,
-                    numResults: SEARCH_SIZE,
-                    highlightsOptions: { enabled: true, maxCharacters: 4000 },
+                    limit: SEARCH_SIZE,
+                    index: { id: "web", highlights: { maxCharacters: 4000 } },
                   }),
                   signal,
                 }),
@@ -212,7 +245,7 @@ export const effect = (ctx: Plugin.Context) =>
                 )
                 return yield* Effect.fail(rateLimitError(
                   new Response(null, { status: 429, headers: validRetry ? { "Retry-After": retry } : {} }),
-                  "https://api.context.dev/v1/web/search",
+                  "https://api.context.dev/v1/search",
                   "POST",
                   "Context.dev API error 429",
                 ))
@@ -223,9 +256,9 @@ export const effect = (ctx: Plugin.Context) =>
                   catch: (error) => (error instanceof Error && error.name === "TimeoutError") ||
                     (signal.reason instanceof Error && signal.reason.name === "TimeoutError")
                     ? new Error("Context.dev search timed out after " + SEARCH_TIMEOUT + "ms")
-                    : new Error("Context.dev response body unavailable"),
+                    : new Error(statusMessage(response.status)),
                 })
-                return yield* Effect.fail(new Error("Context.dev API error " + response.status))
+                return yield* Effect.fail(new Error(statusMessage(response.status)))
               }
               const json = yield* Effect.tryPromise({
                 try: () => response.json(),
@@ -237,15 +270,19 @@ export const effect = (ctx: Plugin.Context) =>
               const body = yield* Schema.decodeUnknownEffect(ContextResponse)(json).pipe(
                 Effect.mapError(() => new Error("Invalid Context.dev response")),
               )
-              if (body.partial) return yield* Effect.fail(new Error("Context.dev returned incomplete results"))
-              if (body.results.some((item) =>
-                item.highlights.code !== "SUCCESS" || item.highlights.highlights === null,
-              )) {
-                return yield* Effect.fail(new Error("Context.dev Highlights unavailable"))
-              }
-              const results = body.results.slice(0, SEARCH_SIZE).map((item) =>
-                toResult(item, (item.highlights.highlights ?? []).join("\n\n")),
-              )
+              const results = body.results.flatMap((item) => {
+                if (item === null || typeof item !== "object" || !("url" in item) ||
+                    typeof item.url !== "string" || !item.url.trim()) return []
+                const highlights = "highlights" in item && Array.isArray(item.highlights)
+                  ? item.highlights.filter((text): text is string => typeof text === "string")
+                  : []
+                const description = "description" in item && typeof item.description === "string" ? item.description : ""
+                return [toResult({
+                  url: item.url.trim(),
+                  ...("title" in item && typeof item.title === "string" ? { title: item.title } : {}),
+                  ...("published_at" in item && typeof item.published_at === "string" ? { published_at: item.published_at } : {}),
+                }, highlights.join("\n\n") || description)]
+              }).slice(0, SEARCH_SIZE)
               writeCache(identity, results)
               return results
             }))

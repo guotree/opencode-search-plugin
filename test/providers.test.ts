@@ -107,7 +107,7 @@ describe.each(PROVIDER_CASES)("$providerID ($file)", (spec) => {
       : stubFetch(() => jsonResponse(spec.response))
     const provider = harness.providers[0]!
     await harness.run(provider.execute({ query: "same query" }))
-    await harness.run(provider.execute({ query: spec.providerID === "osp-context-dev" ? "same query" : "  same   query " }))
+    await harness.run(provider.execute({ query: "  same   query " }))
     expect(dispatches(fetch.calls, spec)).toBe(1)
   })
 

@@ -151,7 +151,7 @@ const CONTENT_CHARS_BLOCK = `function trimContent(text: string): string {
 }`
 
 /**
- * The credential-rebind subscription. Twenty-one files carry it; the three
+ * The credential-rebind subscription. Twenty-two files carry it; the three
  * keyless providers (anysearch, keenable, youcom) bind at startup and have no
  * credential to rebind, so they must not subscribe at all.
  */
@@ -211,6 +211,7 @@ const EVENT_BLOCK = `    yield* Effect.forkScoped(
 
 /** Files that carry a date field and must therefore share the date parser. */
 const WITH_DATES = [
+  "context-dev-search",
   "bocha-search",
   "brave-search",
   "deepseek-search",
@@ -279,6 +280,7 @@ const WITH_TIMEOUT = [
  * bound yet; add them here when they do.
  */
 const WITH_CONTENT_CHARS = [
+  "context-dev-search",
   "doubao-search",
   "jina-search",
   "linkup-search",
@@ -346,7 +348,7 @@ describe("repository structure", () => {
     for (const { file } of PROVIDER_CASES) {
       const source = providerSource(file)
       expect(source, `${file} envInt`).toContain(ENV_INT)
-      expect(source, `${file} error detail bound`).toContain(ERROR_DETAIL_BLOCK)
+      if (file !== "context-dev-search") expect(source, `${file} error detail bound`).toContain(ERROR_DETAIL_BLOCK)
       expect(source, `${file} cache`).toContain(CACHE_BLOCK)
       expect(source, `${file} credential read`).toContain(SOFTEN_BLOCK)
       expect(source, `${file} request scope`).toContain(REQUEST_SIGNAL_BLOCK)
@@ -398,7 +400,7 @@ describe("repository structure", () => {
 
     // The rebind subscription binds every credentialed provider: the three
     // keyless files have no credential, so they carry no subscription and
-    // the other twenty-one must carry this exact block.
+    // the other twenty-two must carry this exact block.
     for (const { file } of PROVIDER_CASES) {
       const source = providerSource(file)
       if (KEYLESS.includes(file)) {

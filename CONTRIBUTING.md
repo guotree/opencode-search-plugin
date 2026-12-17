@@ -30,20 +30,20 @@ These are copied verbatim. Edit them in every file that carries them, then updat
 
 | Block | Carried by | Why it is duplicated |
 | --- | --- | --- |
-| `envInt` / `envStr` | all twenty-five | Environment knobs read once at load time; `envInt` takes whole numbers only, so a fractional value falls back to the default instead of reaching the wire |
+| `envInt` / `envStr` | `envInt`: all twenty-five; `envStr`: all except Context.dev | Environment knobs read once at load time; `envInt` takes whole numbers only, so a fractional value falls back to the default instead of reaching the wire |
 | `EMPTY_RESULT_TTL` / cache Map / `cacheKey` / `readCache` / `writeCache` | all twenty-five | Repeat queries are billed dispatches; a hit refreshes recency, an empty result pins briefly |
-| `boundDetail` | all twenty-five (Context.dev retains the shared block but reports static errors) | A WAF/CDN error page can run tens of kilobytes; the detail is cut at 300 code points before it reaches the tool result |
+| `boundDetail` | all except Context.dev (which reports static errors) | A WAF/CDN error page can run tens of kilobytes; the detail is cut at 300 code points before it reaches the tool result |
 | `retryHint` | bocha, doubao, keenable, stepfun, yuanbao, zai, zai-coding, zhipu, zhipu-coding | `Retry-After` is delay-seconds or an HTTP-date; only the seconds form earns its "s" |
 | `timedSignal` | all twenty-five | The host applies no deadline around `execute` |
 | `withRequestSignal` | all twenty-five | Allocate a scoped controller only after cache and credential checks; abort fetch and body reading together, and release unconsumed bodies on every exit |
 | `rateLimitError` | all twenty-five | Preserve the host's typed HTTP 429 contract using a static credential-free endpoint, actual request method, an empty synthetic response, and only standard `Retry-After` |
-| `parseSearchDate` and its tables | bocha, brave, deepseek, doubao, kagi, keenable, metaso, moonshot, moonshot-cn, perplexity, querit, serpapi, serper, stepfun, youcom, yuanbao, zai, zai-coding, zhipu, zhipu-coding | Relative and absolute date shapes, plus the `Date.parse` trap; Yuanbao accepts only explicitly zoned timestamps until its wall-clock timezone is confirmed |
-| `trimContent` | doubao, jina, linkup, moonshot, moonshot-cn, ollama, stepfun, zai-coding, zhipu-coding | Cut each hit's content to a `*_CONTENT_CHARS` budget before caching; counted in code points so no surrogate pair is split |
+| `parseSearchDate` and its tables | bocha, brave, context-dev, deepseek, doubao, kagi, keenable, metaso, moonshot, moonshot-cn, perplexity, querit, serpapi, serper, stepfun, youcom, yuanbao, zai, zai-coding, zhipu, zhipu-coding | Relative and absolute date shapes, plus the `Date.parse` trap; Yuanbao accepts only explicitly zoned timestamps until its wall-clock timezone is confirmed |
+| `trimContent` | context-dev, doubao, jina, linkup, moonshot, moonshot-cn, ollama, stepfun, zai-coding, zhipu-coding | Cut each hit's content to a `*_CONTENT_CHARS` budget before caching; counted in code points so no surrogate pair is split |
 | `soften` | all twenty-five | The host types the credential API's failure channel as `unknown` |
 | the `Effect.forkScoped` rebind subscription | all except anysearch, keenable, youcom | A rotated or deleted key must rebind the provider without a restart; the three keyless files bind at startup and never rebind. One failed rebind is warned about and retried by the next event -- the subscription itself must survive a host-side defect |
 | the marker-delimited Streamable HTTP MCP session client | zai-coding-search, zhipu-coding-search | One initialized session per cache miss, JSON/SSE framing, schema-driven arguments and best-effort cleanup. The block is compared byte-for-byte between the two files because no shared module may be imported |
 
-Files with no date field (anysearch, context-dev, jina, linkup, ollama) must not carry `parseSearchDate`. The structure test asserts that too.
+Files with no date field (anysearch, jina, linkup, ollama) must not carry `parseSearchDate`. The structure test asserts that too.
 
 `timedSignal` is not optional: OpenCode's own providers each bound themselves at 25s, and `WebSearch.query` applies no deadline around `execute`. `withRequestSignal` keeps one controller alive across fetch and body reading and aborts it on scope exit. Call it only for a real dispatch, after cache and credential checks. Body readers must recognize both a `TimeoutError` rejection and a timeout in the scoped signal's reason. `test/structure.test.ts` guards shared-copy consistency; `test/request-lifecycle.test.ts` exercises deadlines and cancellation before and after headers across every adapter.
 
