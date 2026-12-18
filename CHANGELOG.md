@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [4.8.0] - 2026-12-18
+
 ### Added
 
 - Context.dev (`osp-context-dev`, `plugins/context-dev-search.ts`) with API-key
@@ -798,7 +800,8 @@ tested, documented repository installable as a package.
 - Plugin, provider, and integration IDs are unchanged, so existing
   `websearch.provider` configuration and `/connect` credentials keep working.
 
-[Unreleased]: https://github.com/guotree/opencode-search-plugin/compare/v4.7.1...HEAD
+[Unreleased]: https://github.com/guotree/opencode-search-plugin/compare/v4.8.0...HEAD
+[4.8.0]: https://github.com/guotree/opencode-search-plugin/compare/v4.7.1...v4.8.0
 [4.7.1]: https://github.com/guotree/opencode-search-plugin/compare/v4.7.0...v4.7.1
 [4.7.0]: https://github.com/guotree/opencode-search-plugin/compare/v4.6.1...v4.7.0
 [4.6.1]: https://github.com/guotree/opencode-search-plugin/compare/v4.6.0...v4.6.1
