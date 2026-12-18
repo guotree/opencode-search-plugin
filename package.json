@@ -1,7 +1,7 @@
 {
   "name": "opencode-search-plugin",
   "version": "4.7.1",
-  "description": "Twenty-four self-contained websearch provider plugins for OpenCode v2: AnySearch, Bocha, Brave, DeepSeek, Doubao, Jina, Kagi, Keenable, Linkup, Metaso, Moonshot, Moonshot CN, Ollama, Perplexity, Querit, SerpApi, Serper, StepFun, You.com, Yuanbao, Z.ai, Z.ai Coding Plan, Zhipu and Zhipu Coding Plan.",
+  "description": "Twenty-five self-contained websearch provider plugins for OpenCode v2: AnySearch, Bocha, Brave, Context.dev, DeepSeek, Doubao, Jina, Kagi, Keenable, Linkup, Metaso, Moonshot, Moonshot CN, Ollama, Perplexity, Querit, SerpApi, Serper, StepFun, You.com, Yuanbao, Z.ai, Z.ai Coding Plan, Zhipu and Zhipu Coding Plan.",
   "type": "module",
   "license": "MIT",
   "keywords": [
@@ -26,6 +26,7 @@
     "./anysearch-search": "./plugins/anysearch-search.ts",
     "./bocha-search": "./plugins/bocha-search.ts",
     "./brave-search": "./plugins/brave-search.ts",
+    "./context-dev-search": "./plugins/context-dev-search.ts",
     "./deepseek-search": "./plugins/deepseek-search.ts",
     "./doubao-search": "./plugins/doubao-search.ts",
     "./jina-search": "./plugins/jina-search.ts",

@@ -5,7 +5,7 @@
 Each provider is **one self-contained `.ts` file**, living in `plugins/`:
 
 ```text
-index.ts          package entrypoint; composes the twenty-four providers
+index.ts          package entrypoint; composes the twenty-five providers
 plugins/          the providers, each one independently copyable
 test/             contract tests, harness, and structure guards
 scripts/          manual sync into a local OpenCode config
@@ -30,16 +30,16 @@ These are copied verbatim. Edit them in every file that carries them, then updat
 
 | Block | Carried by | Why it is duplicated |
 | --- | --- | --- |
-| `envInt` / `envStr` | all twenty-four | Environment knobs read once at load time; `envInt` takes whole numbers only, so a fractional value falls back to the default instead of reaching the wire |
-| `EMPTY_RESULT_TTL` / cache Map / `cacheKey` / `readCache` / `writeCache` | all twenty-four | Repeat queries are billed dispatches; a hit refreshes recency, an empty result pins briefly |
-| `boundDetail` | all twenty-four | A WAF/CDN error page can run tens of kilobytes; the detail is cut at 300 code points before it reaches the tool result |
+| `envInt` / `envStr` | `envInt`: all twenty-five; `envStr`: all except Context.dev | Environment knobs read once at load time; `envInt` takes whole numbers only, so a fractional value falls back to the default instead of reaching the wire |
+| `EMPTY_RESULT_TTL` / cache Map / `cacheKey` / `readCache` / `writeCache` | all twenty-five | Repeat queries are billed dispatches; a hit refreshes recency, an empty result pins briefly |
+| `boundDetail` | all except Context.dev (which reports static errors) | A WAF/CDN error page can run tens of kilobytes; the detail is cut at 300 code points before it reaches the tool result |
 | `retryHint` | bocha, doubao, keenable, stepfun, yuanbao, zai, zai-coding, zhipu, zhipu-coding | `Retry-After` is delay-seconds or an HTTP-date; only the seconds form earns its "s" |
-| `timedSignal` | all twenty-four | The host applies no deadline around `execute` |
-| `withRequestSignal` | all twenty-four | Allocate a scoped controller only after cache and credential checks; abort fetch and body reading together, and release unconsumed bodies on every exit |
-| `rateLimitError` | all twenty-four | Preserve the host's typed HTTP 429 contract using a static credential-free endpoint, actual request method, an empty synthetic response, and only standard `Retry-After` |
-| `parseSearchDate` and its tables | bocha, brave, deepseek, doubao, kagi, keenable, metaso, moonshot, moonshot-cn, perplexity, querit, serpapi, serper, stepfun, youcom, yuanbao, zai, zai-coding, zhipu, zhipu-coding | Relative and absolute date shapes, plus the `Date.parse` trap; Yuanbao accepts only explicitly zoned timestamps until its wall-clock timezone is confirmed |
-| `trimContent` | doubao, jina, linkup, moonshot, moonshot-cn, ollama, stepfun, zai-coding, zhipu-coding | Cut each hit's content to a `*_CONTENT_CHARS` budget before caching; counted in code points so no surrogate pair is split |
-| `soften` | all twenty-four | The host types the credential API's failure channel as `unknown` |
+| `timedSignal` | all twenty-five | The host applies no deadline around `execute` |
+| `withRequestSignal` | all twenty-five | Allocate a scoped controller only after cache and credential checks; abort fetch and body reading together, and release unconsumed bodies on every exit |
+| `rateLimitError` | all twenty-five | Preserve the host's typed HTTP 429 contract using a static credential-free endpoint, actual request method, an empty synthetic response, and only standard `Retry-After` |
+| `parseSearchDate` and its tables | bocha, brave, context-dev, deepseek, doubao, kagi, keenable, metaso, moonshot, moonshot-cn, perplexity, querit, serpapi, serper, stepfun, youcom, yuanbao, zai, zai-coding, zhipu, zhipu-coding | Relative and absolute date shapes, plus the `Date.parse` trap; Yuanbao accepts only explicitly zoned timestamps until its wall-clock timezone is confirmed |
+| `trimContent` | context-dev, doubao, jina, linkup, moonshot, moonshot-cn, ollama, stepfun, zai-coding, zhipu-coding | Cut each hit's content to a `*_CONTENT_CHARS` budget before caching; counted in code points so no surrogate pair is split |
+| `soften` | all twenty-five | The host types the credential API's failure channel as `unknown` |
 | the `Effect.forkScoped` rebind subscription | all except anysearch, keenable, youcom | A rotated or deleted key must rebind the provider without a restart; the three keyless files bind at startup and never rebind. One failed rebind is warned about and retried by the next event -- the subscription itself must survive a host-side defect |
 | the marker-delimited Streamable HTTP MCP session client | zai-coding-search, zhipu-coding-search | One initialized session per cache miss, JSON/SSE framing, schema-driven arguments and best-effort cleanup. The block is compared byte-for-byte between the two files because no shared module may be imported |
 
@@ -88,6 +88,7 @@ For live checks, have the test process inherit credentials or pass them internal
 | `test/anysearch-search.test.ts` | AnySearch's anonymous binding and conditional Bearer header, the routing knobs, the FORMAT json-or-markdown rule, the 1-10 clamp, and the 402/HTTP/envelope reports |
 | `test/bocha-search.test.ts` | Bocha's request body and knobs, the `dateLastCrawled` UTC+8 rewrite, and the 401/403/429 reports |
 | `test/brave-search.test.ts` | Brave-specific request construction and env knobs |
+| `test/context-dev-search.test.ts` | Context.dev request and Highlights mapping, query bounds, credential-isolated cache, incomplete responses, static errors and typed throttling |
 | `test/deepseek-search.test.ts` | DeepSeek's request body, the 1-50 count clamp, `summary`-to-content with its empty-string fallback, the `results` envelope, and the null date |
 | `test/doubao-search.test.ts` | Doubao's PascalCase request body, the 1-50 count clamp, the warn-and-drop closed-set knobs, the `Content`/`Summary`/`Snippet` fallback under both content modes, the code-point cut, both `PublishTime` shapes, and the business error that rides HTTP 200 |
 | `test/jina-search.test.ts` | The one provider whose deadline default varies by mode |
@@ -112,7 +113,7 @@ For live checks, have the test process inherit credentials or pass them internal
 | `test/zhipu-coding-search.test.ts` | The cn Coding Plan MCP lifecycle, session headers and cleanup, schema-driven filters, result decoding, cache isolation, and refusal reporting |
 | `test/dates.test.ts` | The shared date parser, exercised through Brave |
 | `test/index.test.ts` | Aggregate registration and the `enable`/`disable` options |
-| `test/index-fault.test.ts` | The aggregate loop's fault isolation: a provider that dies or throws while registering is named on stderr while the other twenty-three register, and an interruption still propagates |
+| `test/index-fault.test.ts` | The aggregate loop's fault isolation: a provider that dies or throws while registering is named on stderr while the other twenty-four register, and an interruption still propagates |
 | `test/structure.test.ts` | The self-containment and shared-copy guards |
 | `test/harness.ts` | The fake plugin context, credential sequences, fetch recorder |
 

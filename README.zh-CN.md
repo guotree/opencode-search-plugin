@@ -33,14 +33,14 @@ opencode plugin add opencode-search-plugin
 
 `"random"` 选择一个可用 provider，并在当前会话中保持使用；宿主识别到限流后可切换至其他 provider。填写具体 ID（如 `"osp-brave"`）会固定该 provider，即使请求失败也不自动切换；设为 `false` 则禁用联网搜索。
 
-全部 24 个适配器都保留 OpenCode 约定的 HTTP 429 错误类型及标准 `Retry-After` 响应头，普通错误消息中出现“429”不足以触发切换。元宝另将官方定义的业务码 `RequestLimitExceeded` 转为限流错误；其他错误状态不重新分类为限流。切换和冷却由宿主管理：同一个 WebSearch 服务实例中的会话共享 provider 冷却状态，OpenCode 2.2.5 在 `Retry-After` 缺失或无效时默认冷却 60 秒。已在隔离的 2.2.5 宿主中使用模拟 Brave、智谱响应验证随机切换和冷却排除；元宝此前已单独使用模拟响应验证。
+全部 25 个适配器都保留 OpenCode 约定的 HTTP 429 错误类型及标准 `Retry-After` 响应头，普通错误消息中出现“429”不足以触发切换。元宝另将官方定义的业务码 `RequestLimitExceeded` 转为限流错误；其他错误状态不重新分类为限流。切换和冷却由宿主管理：同一个 WebSearch 服务实例中的会话共享 provider 冷却状态，OpenCode 2.2.5 在 `Retry-After` 缺失或无效时默认冷却 60 秒。已在隔离的 2.2.5 宿主中使用模拟 Brave、智谱响应验证随机切换和冷却排除；元宝此前已单独使用模拟响应验证。
 
 <!-- TODO: 录一段 10 秒 GIF：
      配置 websearch.provider -> 提问 -> provider 正常应答带引用 -->
 
 ## 支持的 Provider
 
-[AnySearch](https://www.anysearch.com/) · [Bocha](https://bocha.ai/) · [Brave Search](https://brave.com/search/api/) · [DeepSeek](https://api-docs.deepseek.com/guides/search/) · [Doubao](https://www.volcengine.com/product/SearchInfinity) · [Jina](https://jina.ai/) · [Kagi](https://kagi.com/) · [Keenable](https://keenable.ai/) · [Linkup](https://www.linkup.so/) · [Metaso](https://metaso.cn/) · [Moonshot](https://platform.kimi.ai/) · [Moonshot CN](https://platform.kimi.com/) · [Ollama](https://ollama.com/) · [Perplexity](https://www.perplexity.ai/) · [Querit](https://querit.ai/) · [SerpApi](https://serpapi.com/) · [Serper](https://serper.dev/) · [StepFun](https://platform.stepfun.com/) · [You.com](https://you.com/) · [Yuanbao](https://cloud.tencent.com/document/product/1806) · [Z.ai](https://z.ai/) · [Z.ai Coding Plan](https://docs.z.ai/devpack/mcp/search-mcp-server) · [Zhipu](https://bigmodel.cn/) · [Zhipu Coding Plan](https://docs.bigmodel.cn/cn/coding-plan/mcp/search-mcp-server)
+[AnySearch](https://www.anysearch.com/) · [Bocha](https://bocha.ai/) · [Brave Search](https://brave.com/search/api/) · [Context.dev](https://www.context.dev/) · [DeepSeek](https://api-docs.deepseek.com/guides/search/) · [Doubao](https://www.volcengine.com/product/SearchInfinity) · [Jina](https://jina.ai/) · [Kagi](https://kagi.com/) · [Keenable](https://keenable.ai/) · [Linkup](https://www.linkup.so/) · [Metaso](https://metaso.cn/) · [Moonshot](https://platform.kimi.ai/) · [Moonshot CN](https://platform.kimi.com/) · [Ollama](https://ollama.com/) · [Perplexity](https://www.perplexity.ai/) · [Querit](https://querit.ai/) · [SerpApi](https://serpapi.com/) · [Serper](https://serper.dev/) · [StepFun](https://platform.stepfun.com/) · [You.com](https://you.com/) · [Yuanbao](https://cloud.tencent.com/document/product/1806) · [Z.ai](https://z.ai/) · [Z.ai Coding Plan](https://docs.z.ai/devpack/mcp/search-mcp-server) · [Zhipu](https://bigmodel.cn/) · [Zhipu Coding Plan](https://docs.bigmodel.cn/cn/coding-plan/mcp/search-mcp-server)
 
 ## 为什么做这个插件
 
@@ -194,6 +194,7 @@ AnySearch、Keenable 与 You.com 是例外情况。三者均包含匿名层级�
 | AnySearch | `osp-anysearch` | `OSP_ANYSEARCH_API_KEY` | 是 | 按 IP 提供免费额度；意图路由，`cn` / `intl` 分区 |
 | Bocha | `osp-bocha` | `OSP_BOCHA_API_KEY` | 否 | 结果格式兼容 Bing；按搜索次数计费，请求摘要时另按 token 计费 |
 | Brave Search | `osp-brave` | `OSP_BRAVE_API_KEY` | 否 | 独立索引，最多 20 条结果 |
+| Context.dev | `osp-context-dev` | `OSP_CONTEXT_DEV_API_KEY` | 否 | 默认返回查询相关 Highlights；需要 API key 和积分 |
 | DeepSeek | `osp-deepseek` | `OSP_DEEPSEEK_API_KEY` | 否 | 自研搜索引擎；每千次成功请求 5 元；限速 5 QPS |
 | Doubao | `osp-doubao` | `OSP_DOUBAO_API_KEY` | 否 | 火山引擎豆包搜索（Custom 版）；每个账号每月 500 次免费额度，超出按次计费；每条结果附带长正文（默认按码点截断），最多 50 条，支持信源权威度与时间范围过滤 |
 | Jina | `osp-jina` | `OSP_JINA_API_KEY` | 否 | 页面正文按 token 计费，因此默认不获取 |
@@ -228,7 +229,7 @@ AnySearch、Keenable 与 You.com 是例外情况。三者均包含匿名层级�
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `<PROVIDER>_CACHE_TTL` | `600000` | 相同归一化查询复用缓存响应的毫秒数（`0` 表示禁用缓存）。命中会刷新条目的最近使用顺序，常用查询不会被先来后到挤出；空结果最多记忆 30 秒，避免上游偶发抖动把重试锁死整个缓存窗口 |
+| `<PROVIDER>_CACHE_TTL` | `600000` | 重复查询复用缓存响应的毫秒数（`0` 表示禁用缓存）；具体缓存标识见下方查询处理流程。命中会刷新条目的最近使用顺序，常用查询不会被先来后到挤出；空结果最多记忆 30 秒，避免上游偶发抖动把重试锁死整个缓存窗口 |
 | `<PROVIDER>_TIMEOUT` | `25000` | 覆盖请求和响应正文读取的超时毫秒数（`0` 取消超时限制，两个阶段均保留取消信号） |
 
 ### AnySearch
@@ -258,6 +259,20 @@ AnySearch、Keenable 与 You.com 是例外情况。三者均包含匿名层级�
 | `BRAVE_COUNTRY` | — | 两位国家代码，或 `ALL` |
 | `BRAVE_LANG` | — | 结果语言代码，例如 `en`、`zh-hans`、`pt-br` |
 | `BRAVE_FRESHNESS` | — | 时间筛选：`pd`（24 小时）、`pw`（7 天）、`pm`（31 天）、`py`（365 天）或 `YYYY-MM-DDtoYYYY-MM-DD` |
+
+### Context.dev
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `CONTEXT_DEV_MAX_RESULTS` | `10` | 每次搜索结果数，限制为 1–100 |
+| `CONTEXT_DEV_CONTENT_CHARS` | `4000` | 每条结果保留的 Unicode 码点数（`0` 不截断） |
+| `OSP_CONTEXT_DEV_API_KEY` | — | Highlights 需要具有 `data:execute` 权限的 API key |
+
+在 `/connect` 或 `OSP_CONTEXT_DEV_API_KEY` 中配置密钥，选择 `osp-context-dev`。请求使用 `POST https://api.context.dev/v1/search`，默认启用 web 索引 Highlights。[搜索与 Highlights 消耗账户积分](https://docs.context.dev/account/credits)。
+
+查询去除首尾空白后为 1–500 个 Unicode 码点，发送时保留内部空白。缓存遵循共享的空白归一化查询约定，并按凭据隔离。没有 Highlights 时使用描述；缺少或为空的 URL 会被丢弃，不影响有效结果。HTTP 401/402/403 提供静态恢复提示，错误中不返回上游响应正文或传输异常。HTTP 429 保留宿主的类型化限流约定。
+
+真实 API 验证：2026 年 12 月 17 日，在 OpenCode 2.5.1 中安装打包插件，通过原生搜索端点验证 Highlights、重复查询缓存及无效密钥处理。部分或异常结果使用受控响应验证，未评估真实模型回答质量。
 
 ### DeepSeek
 
